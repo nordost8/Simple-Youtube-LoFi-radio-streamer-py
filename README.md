@@ -1,49 +1,46 @@
 # Simple-Youtube-LoFi-radio-streamer-py
-🎶 An effortless solution for continuous remote streaming on YouTube. Stream your prepared video files with audio or automatically generate visually captivating videos based on your audio using my additional library, Magic-FFT-audio-visualizer-py!
 
-**Simply watch this YouTube video and judge for yourself (clickable):**
+A 24/7 YouTube live stream from a folder of music. Each track is rendered into
+a spectrum-visualizer video, and the videos are streamed over RTMP in a
+reshuffled loop. Runs unattended in Docker.
 
-[![Watch the video](https://img.youtube.com/vi/PbPL1uChWfQ/maxresdefault.jpg)](https://youtu.be/PbPL1uChWfQ)
+[![Example stream recording](https://img.youtube.com/vi/PbPL1uChWfQ/maxresdefault.jpg)](https://youtu.be/PbPL1uChWfQ)
 
-**Usage:**
+## Architecture
 
-- Place the audio files you want to include in your radio in the "resource/music_files" folder.
-- After video generation, they will be stored in the "resource/ready_videos" folder.
+Two processes started by `run.sh`:
 
-**Running:**
+| Process | Role |
+| --- | --- |
+| `video_master.py` | Watches `resource/music_files/`, renders each new MP3 into a 1080p video with the FFT visualizer from [Magic-FFT-audio-visualizer-py](https://github.com/nordost8/Magic-FFT-audio-visualizer-py), writes it to `resource/ready_videos/`. |
+| `translation_master.py` | Picks ready videos in a shuffled cycle, groups several into one segment, and pushes them to YouTube over RTMP with ffmpeg (VidGear `WriteGear`). After the last video the order is reshuffled. |
 
-- You can use the "run.sh" script or launch a Docker container. A "Dockerfile" is available in the repository for this purpose.
+Rendering and streaming are decoupled through the `ready_videos` folder, so new
+tracks can be added while the stream is live.
+
+## Run with Docker
 
 ```bash
-docker run -d -v ${PWD}/resource/music_files:/app/Simple-Youtube-LoFi-radio-streamer-py/resource/music_files -v ${PWD}/resource/ready_videos:/app/Simple-Youtube-LoFi-radio-streamer-py/resource/ready_videos -it -e YOUTUBE_STREAM_KEY="your-stream-key" -e VIDEO_GROUPED="5" radio
+docker build -t radio .
+docker run -d \
+  -v "$PWD/resource/music_files:/app/Simple-Youtube-LoFi-radio-streamer-py/resource/music_files" \
+  -v "$PWD/resource/ready_videos:/app/Simple-Youtube-LoFi-radio-streamer-py/resource/ready_videos" \
+  -e YOUTUBE_STREAM_KEY=... \
+  -e VIDEO_GROUPED=5 \
+  radio
 ```
 
-**Environment Variables:**
+## Configuration
 
-- YOUTUBE_STREAM_KEY (Your streaming key, obtainable from the YouTube live streaming scheduling page).
-- VIDEO_GROUPED (This variable groups multiple videos into one. Recommended values range from 3 to 10 for multiple video files. For a single large video file, set it to 1).
-- FFMPEG_THREADS_COUNT (This variable specifies the number of CPU threads for streaming. Recommended to set it to 2).
-Additional Information:
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `YOUTUBE_STREAM_KEY` | required | Stream key from YouTube Studio |
+| `VIDEO_GROUPED` | `5` | Videos joined into one RTMP segment (use 1 for a single long video) |
+| `FFMPEG_THREADS_COUNT` | `2` | ffmpeg encoder threads |
 
-Videos are streamed in a random order.
-After streaming the last video, the playlist shuffles to set a new random order.
+If you already have 1080p MP4 files, put them into `resource/ready_videos/`
+and skip the renderer.
 
-**Note:**
+## Requirements
 
-You can choose not to use the video generator "video_master" if you already have your own fullHD MP4 format videos, preferably at 60 fps. 
-
-**Customization:**
-
-The code is relatively straightforward and customizable. You can easily modify aspects like animation speed, FPS, screen dimensions, and more.
-
-Wishing you successful radio streams and many listeners!
-
-**[ACTUAL DEMO](https://www.youtube.com/@ukrainiandoomer/streams)**
-
-**Technologies used include:**
-- FFT analyzer for Animation Frames (FFT is used to analyze audio, extracting frequency data to generate synchronized, visually appealing animation frames)
-- YouTube Streaming with FFMPEG by RTMP protocol (FFMPEG and the RTMP protocol enable real-time video streaming to YouTube)
-
-About the FFT analyzer used here for generating beautiful video frames, and for further details on its customization and enhancement, please refer to my repository specifically focused on the FFT analyzer: [Magic-FFT-audio-visualizer-py](https://github.com/nordost8/Magic-FFT-audio-visualizer-py).
-
-[![Telegram](https://img.icons8.com/color/48/000000/telegram-app.png)](https://t.me/nordost8)
+Python 3.9+, ffmpeg. Tested on Linux.
